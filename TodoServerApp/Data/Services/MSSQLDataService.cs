@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using TodoServerApp.Data.InterFaces;
+using TodoServerApp.Data.Interfaces;
 
 namespace TodoServerApp.Data.Services
 {
@@ -7,22 +7,38 @@ namespace TodoServerApp.Data.Services
 	{
 		public async Task<IEnumerable<TaskItem>> GetAllAsync()
 		{
-			return await context.TaskItems.ToListAsync();
+			return await context.TaskItems.ToArrayAsync();
+		}
+
+		public async Task AddAsync(TaskItem taskItem)
+		{
+			taskItem.CreatedDate = DateTime.UtcNow;
+			await context.TaskItems.AddAsync(taskItem);
+			await context.SaveChangesAsync();
+		}
+
+		public async Task UpdateAsync(TaskItem taskItem)
+		{
+			var local = context.TaskItems.Local.FirstOrDefault(x => x.Id == taskItem.Id);
+			if (local != null)
+			{
+				context.Entry(local).State = EntityState.Detached;
+			}
+
+			context.TaskItems.Update(taskItem);
+			await context.SaveChangesAsync();
 		}
 
 		public async Task SaveAsync(TaskItem taskItem)
 		{
-			if (taskItem.Id == 0) // Новая задача
+			if (taskItem.Id == 0)
 			{
-				taskItem.CreatedDate = DateTime.Now;
-				await context.TaskItems.AddAsync(taskItem);
+				await AddAsync(taskItem);
 			}
-			else // Существующая задача
+			else
 			{
-				context.TaskItems.Update(taskItem);
+				await UpdateAsync(taskItem);
 			}
-
-			await context.SaveChangesAsync();
 		}
 
 		public async Task<TaskItem> GetTaskAsync(int id)
@@ -35,11 +51,6 @@ namespace TodoServerApp.Data.Services
 			var taskItem = await context.TaskItems.FirstAsync(x => x.Id == id);
 			context.TaskItems.Remove(taskItem);
 			await context.SaveChangesAsync();
-		}
-
-		public Task<IEnumerable<TaskItem>> GetTaskItemsAsync()
-		{
-			throw new NotImplementedException();
 		}
 	}
 }
