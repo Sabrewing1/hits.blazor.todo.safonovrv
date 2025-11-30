@@ -1,66 +1,116 @@
 ﻿@page "/"
-
 @rendermode InteractiveServer
-@inject IDataService data 
+@inject IDataService data
 @inject NavigationManager navigate
 @attribute [Authorize]
+@inject IJSRuntime JSRuntime
 
 <PageTitle>Задачи</PageTitle>
 
 <h1>Мои задачи</h1>
 
 <div class="container">
-		@if (tasks == null)
-		{
-			<tr>
-				<td colspan = "5">Loading... </td> 
-			</tr>
-		}
-		else
-		{
-			<div class=" btn-group m-2">
-				<button class="btn-primary"@onclick="AddTask">Новая задача 
-					
-				</button>
-		</div>
-			<div class="card-group">
-			@foreach (var task in tasks)
-			{
-				<div class="card">
-					<div class=" card-header">
-						@task.Title
-					</div>
-					<div class="card-body">
-						<p>@task.Description</p>
-						<p>@task.CreatedDate</p>
-					</div>
-					<div class="card-footer">
-						<a class="btn btn-primary" href="tasks/@task.Id">Редактировать</a>
-						<button class="btn btn-primary" @onclick="async () => await DeleteTask(task.Id)">Удалить</button>
-					</div>
-				</div>
-	}
-	</div>
-	}
-	</div>
+    @if (tasks == null)
+    {
+        <div class="alert alert-info">Загрузка задач...</div>
+    }
+    else if (!tasks.Any())
+    {
+        <div class="alert alert-info">
+            <p>Задачи не найдены</p>
+            <button class="btn btn-primary" @onclick="AddTask">Создать первую задачу</button>
+        </div>
+    }
+    else
+    {
+        <div class="btn-group m-2">
+            <button class="btn btn-primary" @onclick="AddTask">Новая задача</button>
+        </div>
+
+        <div class="row">
+            @foreach (var task in tasks)
+            {
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">@task.Title</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-text">@task.Description</p>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    Создано: @task.CreatedDate.ToString("dd.MM.yyyy HH:mm")
+                                </small>
+                            </p>
+                            @if (task.FinishDate.HasValue)
+                            {
+                                <p class="card-text">
+                                    <small class="text-muted">
+                                        Срок: @task.FinishDate.Value.ToString("dd.MM.yyyy")
+                                    </small>
+                                </p>
+                            }
+                        </div>
+                        <div class="card-footer">
+                            <a class="btn btn-primary btn-sm me-2" href="tasks/@task.Id">Редактировать</a>
+                            <button class="btn btn-danger btn-sm"
+                                    @onclick="async () => await DeleteTask(task.Id)">
+                                Удалить
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
 
 @code {
+    private IEnumerable<TaskItem>? tasks;
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
 
-	IEnumerable<TaskItem> tasks;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await base.OnInitializedAsync();
+            tasks = await data.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка загрузки задач: {ex.Message}";
+            Console.WriteLine(errorMessage);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
 
+    private void AddTask()
+    {
+        navigate.NavigateTo("tasks/0");
+    }
 
-	protected override async Task OnInitializedAsync()
-	{
-		await  base.OnInitializedAsync();
-		tasks = await data.GetAllAsync();
-	}
-	void AddTask ()
-	{
-		navigate.NavigateTo("tasks/add");
-	}
-	async Task DeleteTask(int id)
-	{
-		await data.DeleteAsync(id);
-		tasks = await data.GetAllAsync();
-	}
+    private async Task DeleteTask(int id)
+    {
+        // Подтверждение удаления
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Вы уверены, что хотите удалить эту задачу?");
+
+        if (!confirmed) return;
+
+        try
+        {
+            await data.DeleteAsync(id);
+            tasks = await data.GetAllAsync();
+            StateHasChanged(); // Обновляем интерфейс
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка удаления задачи: {ex.Message}";
+            Console.WriteLine(errorMessage);
+            StateHasChanged();
+        }
+    }
 }

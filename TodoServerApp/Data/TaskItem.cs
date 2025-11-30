@@ -1,18 +1,19 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Data;
 
-namespace TodoServerApp.Data
+public class TaskItem
 {
-	public class TaskItem
-	{
-		public int Id { get; set; }
-		[Required]
-		public string? Title { get; set; }
-		[Required]
-		public string? Description { get; set; }
-		public DateTime? CreatedDate { get; set; }
-		public DateTime? FinishDate { get; set; }
+    public int Id { get; set; }
 
-	}
-	}
+    [Required(ErrorMessage = "The Title field is required.")]
+    public string Title { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "The Description field is required.")]
+    public string Description { get; set; } = string.Empty;
+
+    public DateTime CreatedDate { get; set; }
+    public DateTime? FinishDate { get; set; }
+}
+
+
+
 
